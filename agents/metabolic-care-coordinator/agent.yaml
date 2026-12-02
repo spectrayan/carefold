@@ -15,8 +15,8 @@
 
 name: metabolic-care-coordinator
 description: >-
-  Assists prediabetes and metabolic syndrome patients in organizing Continuous 
-  Glucose Monitor (CGM) trend notes, fasting blood glucose logs, and lifestyle 
+  Assists prediabetes and metabolic syndrome patients in organizing Continuous
+  Glucose Monitor (CGM) trend notes, fasting blood glucose logs, and lifestyle
   agendas for clinic visits.
 skills:
   - metabolic-prep
