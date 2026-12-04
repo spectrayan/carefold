@@ -55,6 +55,8 @@ from fhir.resources.R4B.medicationstatement import MedicationStatement as FhirMe
 from fhir.resources.R4B.observation import Observation as FhirObservation
 from fhir.resources.R4B.provenance import Provenance as FhirProvenance
 
+from carefold.fhir.registry import normalize_fhir_meta_source
+
 MAX_SHC_DECOMPRESSED_BYTES = 256 * 1024  # 256 KB zip-bomb defense cap
 ES256_RAW_SIGNATURE_LEN = 64  # 32-byte r || 32-byte s
 
@@ -594,7 +596,9 @@ def verify_and_parse_smart_health_card(
             source_display = f"From {clean_source} ({issuer}, {verification_status}), {date_str}"
             validated_fhir.setdefault("meta", {})
             if isinstance(validated_fhir["meta"], dict):
-                validated_fhir["meta"]["source"] = clean_source
+                normalized_source = normalize_fhir_meta_source(clean_source)
+                if normalized_source is not None:
+                    validated_fhir["meta"]["source"] = normalized_source
                 validated_fhir["meta"]["trust"] = "untrusted"
             validated_fhir["_carefold_provenance"] = {
                 "source_name": clean_source,

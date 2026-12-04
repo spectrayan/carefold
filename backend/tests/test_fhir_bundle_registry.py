@@ -20,6 +20,7 @@ import uuid
 import pytest
 
 from carefold.fhir import (
+    CAREFOLD_SOURCE_URN_PREFIX,
     CARE_PLAN_AND_ADMIN_RESOURCE_TYPES,
     CLINICAL_CORE_RESOURCE_TYPES,
     CLINICAL_FHIR_RESOURCE_TYPES,
@@ -32,11 +33,13 @@ from carefold.fhir import (
     TARGET_FHIR_RELEASE,
     TARGET_FHIR_VERSION,
     classify_fhir_reference,
+    decode_fhir_meta_source_label,
     evaluate_fhirpath,
     extract_codings,
     extract_effective_iso,
     extract_references,
     get_r4_model_class,
+    normalize_fhir_meta_source,
     resolve_resource_scope,
     validate_and_normalize_fhir_resource,
 )
@@ -1241,3 +1244,59 @@ def test_declarative_fhirpath_evaluator_and_reference_classifier():
     assert len(refs) == 1
     assert "display" not in refs[0]
     assert "Maya Patel" not in json.dumps(refs)
+
+
+def test_fhir_meta_source_uri_normalization_and_decoding():
+    """Verifies FHIR R4 Meta.source URI normalization preserves valid URIs and encodes spaced labels."""
+    # Empty / None inputs return None
+    assert normalize_fhir_meta_source(None) is None
+    assert normalize_fhir_meta_source("") is None
+    assert normalize_fhir_meta_source("   \t\n ") is None
+
+    # Already-valid whitespace-free URIs and tokens pass through unchanged
+    assert normalize_fhir_meta_source("https://epic.example.test/fhir/r4") == "https://epic.example.test/fhir/r4"
+    assert normalize_fhir_meta_source("urn:uuid:11111111-2222-4333-8444-555555555555") == (
+        "urn:uuid:11111111-2222-4333-8444-555555555555"
+    )
+    assert normalize_fhir_meta_source("Portal") == "Portal"
+
+    # Human-readable labels containing whitespace are encoded as whitespace-free Carefold URNs
+    encoded = normalize_fhir_meta_source("Primary Source, Secondary Source")
+    assert encoded is not None
+    assert encoded.startswith(CAREFOLD_SOURCE_URN_PREFIX)
+    assert not any(ch.isspace() for ch in encoded)
+    assert decode_fhir_meta_source_label(encoded) == "Primary Source, Secondary Source"
+
+    # Truncation respects max_length without leaving broken percent-escape tails
+    long_label = " ".join(["Hospital Portal"] * 25)
+    truncated = normalize_fhir_meta_source(long_label, max_length=64)
+    assert truncated is not None
+    assert len(truncated) <= 64
+    assert not any(ch.isspace() for ch in truncated)
+    assert not truncated.endswith("%")
+    assert not (len(truncated) >= 2 and truncated[-2] == "%")
+
+
+def test_validate_fhir_resource_normalizes_spaced_meta_source():
+    """Verifies structural validation succeeds on fhir.resources>=8.4.0 when meta.source has spaces."""
+    obs_with_spaced_source = {
+        "resourceType": "Observation",
+        "id": "obs-meta-source-check",
+        "status": "final",
+        "code": {"coding": [{"system": "http://loinc.org", "code": "29463-7", "display": "Body weight"}]},
+        "valueQuantity": {"value": 70.0, "unit": "kg"},
+        "meta": {"source": "External Portal Import", "trust": "untrusted"},
+    }
+    res = validate_and_normalize_fhir_resource(obs_with_spaced_source, rtype="Observation")
+    assert res.is_valid, f"Unexpected diagnostics: {res.diagnostics}"
+    normalized_source = res.normalized["meta"]["source"]
+    assert not any(ch.isspace() for ch in normalized_source)
+    assert decode_fhir_meta_source_label(normalized_source) == "External Portal Import"
+    assert res.normalized["meta"]["trust"] == "untrusted"
+
+    # Re-validating the stripped resource directly against the R4B Pydantic model succeeds
+    clean_meta = {k: v for k, v in res.normalized["meta"].items() if k != "trust"}
+    clean_obs = {**res.normalized, "meta": clean_meta}
+    model_cls = get_r4_model_class("Observation")
+    validated = model_cls.model_validate(clean_obs)
+    assert str(validated.meta.source) == normalized_source

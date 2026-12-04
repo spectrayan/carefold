@@ -56,6 +56,7 @@ from carefold.fhir.registry import (
     extract_primary_coding_and_display,
     extract_references,
     get_r4_model_class,
+    normalize_fhir_meta_source,
     resolve_resource_scope,
     validate_and_normalize_fhir_resource,
 )
@@ -947,7 +948,9 @@ def parse_fhir_bundle(
         source_display = f"From {clean_source}, {date_str}"
         fhir_copy.setdefault("meta", {})
         if isinstance(fhir_copy["meta"], dict):
-            fhir_copy["meta"]["source"] = clean_source
+            normalized_source = normalize_fhir_meta_source(clean_source)
+            if normalized_source is not None:
+                fhir_copy["meta"]["source"] = normalized_source
             fhir_copy["meta"]["trust"] = "untrusted"
 
         fhir_copy["_carefold_provenance"] = {
