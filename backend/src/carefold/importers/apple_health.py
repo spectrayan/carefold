@@ -36,7 +36,7 @@ import zipfile
 from defusedxml import ElementTree as DET
 from defusedxml.common import DefusedXmlException
 
-from carefold.fhir.registry import extract_codings
+from carefold.fhir.registry import extract_codings, normalize_fhir_meta_source
 from carefold.fhir.terminology import normalize_fhir_terminology_and_units
 
 HIGH_FREQUENCY_HK_TYPES = frozenset({
@@ -169,6 +169,7 @@ def parse_apple_health_export(
     """
     stream = _open_apple_xml_stream(file_or_bytes)
     clean_source = (source_name or "Apple Health Export").strip()
+    clean_source_uri = normalize_fhir_meta_source(clean_source) or "urn:carefold:source:Apple%20Health%20Export"
 
     # Daily aggregation buckets keyed by YYYY-MM-DD
     steps_by_day: Dict[str, Dict[str, float]] = {}
@@ -299,7 +300,7 @@ def parse_apple_health_export(
                                 "value": num_val,
                                 "unit": eff_unit,
                             },
-                            "meta": {"source": clean_source, "trust": "untrusted"},
+                            "meta": {"source": clean_source_uri, "trust": "untrusted"},
                             "_carefold_provenance": {
                                 "source_name": clean_source,
                                 "source_display": source_display,
@@ -367,7 +368,7 @@ def parse_apple_health_export(
             "effectiveDateTime": eff_iso,
             "valueQuantity": {"value": total_steps, "unit": "steps"},
             "aggregation": agg_meta,
-            "meta": {"source": clean_source, "trust": "untrusted"},
+            "meta": {"source": clean_source_uri, "trust": "untrusted"},
             "_carefold_provenance": {
                 "source_name": clean_source,
                 "source_display": source_display,
@@ -429,7 +430,7 @@ def parse_apple_health_export(
                 },
             ],
             "aggregation": agg_meta,
-            "meta": {"source": clean_source, "trust": "untrusted"},
+            "meta": {"source": clean_source_uri, "trust": "untrusted"},
             "_carefold_provenance": {
                 "source_name": clean_source,
                 "source_display": source_display,
@@ -480,7 +481,7 @@ def parse_apple_health_export(
             "effectiveDateTime": eff_iso,
             "valueQuantity": {"value": total_kcal, "unit": "kcal"},
             "aggregation": agg_meta,
-            "meta": {"source": clean_source, "trust": "untrusted"},
+            "meta": {"source": clean_source_uri, "trust": "untrusted"},
             "_carefold_provenance": {
                 "source_name": clean_source,
                 "source_display": source_display,
@@ -528,7 +529,7 @@ def parse_apple_health_export(
             "effectiveDateTime": eff_iso,
             "valueQuantity": {"value": total_hours, "unit": "h"},
             "aggregation": agg_meta,
-            "meta": {"source": clean_source, "trust": "untrusted"},
+            "meta": {"source": clean_source_uri, "trust": "untrusted"},
             "_carefold_provenance": {
                 "source_name": clean_source,
                 "source_display": source_display,
@@ -597,7 +598,7 @@ def parse_apple_health_export(
                         "valueQuantity": {"value": dia_val, "unit": unit},
                     },
                 ],
-                "meta": {"source": clean_source, "trust": "untrusted"},
+                "meta": {"source": clean_source_uri, "trust": "untrusted"},
                 "_carefold_provenance": {
                     "source_name": clean_source,
                     "source_display": source_display,
@@ -631,7 +632,7 @@ def parse_apple_health_export(
                 },
                 "effectiveDateTime": iso_ts,
                 "valueQuantity": {"value": val, "unit": unit},
-                "meta": {"source": clean_source, "trust": "untrusted"},
+                "meta": {"source": clean_source_uri, "trust": "untrusted"},
                 "_carefold_provenance": {
                     "source_name": clean_source,
                     "source_display": source_display,

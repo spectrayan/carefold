@@ -23,6 +23,7 @@ from carefold.fhir.dedup import (
     reverse_dedup_merge,
 )
 from carefold.fhir.registry import (
+    CAREFOLD_SOURCE_URN_PREFIX,
     CARE_PLAN_AND_ADMIN_RESOURCE_TYPES,
     CLINICAL_CORE_RESOURCE_TYPES,
     CLINICAL_FHIR_RESOURCE_TYPES,
@@ -45,6 +46,7 @@ from carefold.fhir.registry import (
     FhirDiagnostic,
     FhirValidationResult,
     classify_fhir_reference,
+    decode_fhir_meta_source_label,
     evaluate_fhirpath,
     extract_codings,
     extract_effective_iso,
@@ -52,6 +54,7 @@ from carefold.fhir.registry import (
     extract_primary_coding_and_display,
     extract_references,
     get_r4_model_class,
+    normalize_fhir_meta_source,
     resolve_resource_scope,
     validate_and_normalize_fhir_resource,
 )
@@ -141,6 +144,7 @@ __all__ = [
     "ALLERGY_CLINICAL_SYSTEM",
     "ALLERGY_VER_STATUS_SYSTEM",
     "CANONICAL_CODE_SYSTEM_URIS",
+    "CAREFOLD_SOURCE_URN_PREFIX",
     "CARE_PLAN_AND_ADMIN_RESOURCE_TYPES",
     "CLINICAL_CORE_RESOURCE_TYPES",
     "CLINICAL_FHIR_RESOURCE_TYPES",
@@ -196,6 +200,7 @@ __all__ = [
     "compute_canonical_fhir_content_hash",
     "compute_clinical_dedup_fingerprint",
     "convert_curated_ucum_quantity",
+    "decode_fhir_meta_source_label",
     "delete_fhir_resource_with_history",
     "ensure_canonical_patient_resource",
     "evaluate_fhirpath",
@@ -215,6 +220,7 @@ __all__ = [
     "link_intra_batch_references",
     "merge_fhir_resource_payloads",
     "normalize_code_system_uri",
+    "normalize_fhir_meta_source",
     "normalize_fhir_terminology_and_units",
     "resolve_resource_scope",
     "reverse_dedup_merge",

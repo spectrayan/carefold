@@ -40,6 +40,27 @@ import type {
 export const EHR_CHART_INFORMATIONAL_NOTICE =
   'Informational personal health record view — not a clinical diagnosis or treatment recommendation. Always review findings with your healthcare provider.';
 
+const CAREFOLD_SOURCE_URN_PREFIX = 'urn:carefold:source:';
+
+export function decodeFhirMetaSourceLabel(source: unknown): string | undefined {
+  if (typeof source !== 'string') {
+    return undefined;
+  }
+  const trimmed = source.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+  if (trimmed.startsWith(CAREFOLD_SOURCE_URN_PREFIX)) {
+    const encoded = trimmed.slice(CAREFOLD_SOURCE_URN_PREFIX.length);
+    try {
+      return decodeURIComponent(encoded);
+    } catch {
+      return encoded;
+    }
+  }
+  return trimmed;
+}
+
 export function formatProvenanceBadge(sourceName: string, recordedDate: string): string {
   return `From ${sourceName}, ${recordedDate}`;
 }
@@ -1053,7 +1074,8 @@ export function createFhirR4RestAdapter(
                 entry?.response?.lastModified ||
                 new Date().toISOString(),
               actorDisplay: 'Carefold FHIR R4 Repository',
-              sourceName: entry?.resource?.meta?.source || 'Carefold Local EHR',
+              sourceName:
+                decodeFhirMetaSourceLabel(entry?.resource?.meta?.source) || 'Carefold Local EHR',
               summary: `FHIR R4 ${resourceType}/${resourceId} revision v${ver} (${method}).`,
             };
           });

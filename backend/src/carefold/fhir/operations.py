@@ -66,6 +66,7 @@ from carefold.fhir.registry import (
     TARGET_FHIR_VERSION,
     extract_effective_iso,
     get_r4_model_class,
+    normalize_fhir_meta_source,
     resolve_resource_scope,
     validate_and_normalize_fhir_resource,
 )
@@ -408,15 +409,23 @@ def _strip_internal_provenance(fhir_dict: Dict[str, Any]) -> Tuple[Dict[str, Any
         meta_copy = dict(clean["meta"])
         if meta_copy.pop("trust", None) == "untrusted":
             is_untrusted = True
+        if "source" in meta_copy:
+            normalized_existing_src = normalize_fhir_meta_source(meta_copy.get("source"))
+            if normalized_existing_src is not None:
+                meta_copy["source"] = normalized_existing_src
+            else:
+                meta_copy.pop("source", None)
         clean["meta"] = meta_copy
     if isinstance(prov, dict):
         if prov.get("trust") == "untrusted":
             is_untrusted = True
         src_display = prov.get("source_display") or prov.get("source_name")
         if src_display:
-            meta = dict(clean.get("meta") or {})
-            meta.setdefault("source", str(src_display))
-            clean["meta"] = meta
+            normalized_src = normalize_fhir_meta_source(src_display)
+            if normalized_src is not None:
+                meta = dict(clean.get("meta") or {})
+                meta.setdefault("source", normalized_src)
+                clean["meta"] = meta
     return clean, is_untrusted
 
 

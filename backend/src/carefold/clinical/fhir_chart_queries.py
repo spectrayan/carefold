@@ -28,6 +28,7 @@ from carefold.fhir.registry import (
     CLINICAL_FHIR_RESOURCE_TYPES as CLINICAL_RESOURCE_TYPES,
     PAPERWORK_FHIR_RESOURCE_TYPES as PAPERWORK_RESOURCE_TYPES,
     SUPPORTED_FHIR_RESOURCE_TYPES,
+    decode_fhir_meta_source_label,
     extract_codings,
     resolve_resource_scope,
 )
@@ -136,7 +137,7 @@ def _extract_source_name(hr: HealthResource) -> str:
 
     source_name = (
         prov.get("source_name")
-        or meta.get("source")
+        or decode_fhir_meta_source_label(meta.get("source"))
         or hr.source_ref
         or hr.source_type
         or "Local Health Chart"

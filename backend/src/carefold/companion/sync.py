@@ -50,6 +50,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from carefold.clinical.vitals import LBS_TO_KG, MMOL_TO_MGDL, normalize_fhir_vitals
 from carefold.companion.pairing import CompanionPairingError
+from carefold.fhir.registry import normalize_fhir_meta_source
 from carefold.models import CompanionDevice, HealthResource
 from yarvelle_core.db.models import (
     AuditEventRecord,
@@ -262,7 +263,9 @@ def _normalize_clinical_record(
     normalized["trust"] = "untrusted"
     normalized.setdefault("meta", {})
     if isinstance(normalized["meta"], dict):
-        normalized["meta"]["source"] = source_display
+        normalized_source = normalize_fhir_meta_source(source_display)
+        if normalized_source is not None:
+            normalized["meta"]["source"] = normalized_source
         normalized["meta"]["trust"] = "untrusted"
     normalized["_carefold_provenance"] = {
         "source_name": origin_label,

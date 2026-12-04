@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import re
 from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Set, Tuple
-from urllib.parse import urlparse
+from urllib.parse import quote, unquote, urlparse
 
 from fhir.resources.R4B import (
     __fhir_version__ as _R4B_LIBRARY_VERSION,
@@ -56,6 +56,47 @@ TARGET_FHIR_RELEASE: str = "R4"
 TARGET_FHIR_VERSION: str = "4.0.1"
 MODEL_LIBRARY_PACKAGE: str = "fhir.resources.R4B"
 MODEL_LIBRARY_FHIR_VERSION: str = str(_R4B_LIBRARY_VERSION)
+CAREFOLD_SOURCE_URN_PREFIX: str = "urn:carefold:source:"
+
+
+def normalize_fhir_meta_source(source: Any, *, max_length: int = 255) -> Optional[str]:
+    """Normalizes a source label or URI into a spec-valid HL7 FHIR R4 `Meta.source` URI.
+
+    HL7 FHIR R4 defines `Meta.source` with primitive datatype `uri` (`^\\S*$`), which
+    forbids whitespace characters. Already-valid whitespace-free URIs and tokens are
+    preserved as-is; human-readable labels containing whitespace (such as `"Mercy Portal"`
+    or `"Primary Source, Secondary Source"`) are percent-encoded under
+    `urn:carefold:source:<label>` so strict Pydantic validation (`fhir.resources>=8.4.0`)
+    succeeds while human-readable provenance remains intact in `_carefold_provenance`.
+    """
+    if source is None:
+        return None
+    clean = str(source).strip()
+    if not clean:
+        return None
+    if not any(ch.isspace() for ch in clean):
+        return clean[:max_length]
+    collapsed = re.sub(r"\s+", " ", clean)
+    encoded = f"{CAREFOLD_SOURCE_URN_PREFIX}{quote(collapsed, safe='-._~:,()')}"
+    if len(encoded) > max_length:
+        encoded = encoded[:max_length]
+        if encoded.endswith("%"):
+            encoded = encoded[:-1]
+        elif len(encoded) >= 2 and encoded[-2] == "%":
+            encoded = encoded[:-2]
+    return encoded
+
+
+def decode_fhir_meta_source_label(source: Any) -> Optional[str]:
+    """Decodes a Carefold `urn:carefold:source:` URI back to its human-readable label."""
+    if source is None:
+        return None
+    clean = str(source).strip()
+    if not clean:
+        return None
+    if clean.startswith(CAREFOLD_SOURCE_URN_PREFIX):
+        return unquote(clean[len(CAREFOLD_SOURCE_URN_PREFIX):])
+    return clean
 
 FHIR_VALIDATION_CAPABILITIES: Dict[str, Any] = {
     "target_fhir_release": TARGET_FHIR_RELEASE,
@@ -1504,8 +1545,15 @@ def validate_and_normalize_fhir_resource(
         if k.startswith("_carefold") or k == "aggregation":
             candidate.pop(k, None)
     raw_meta_trust = None
-    if isinstance(candidate.get("meta"), dict) and "trust" in candidate["meta"]:
-        raw_meta_trust = candidate["meta"].pop("trust", None)
+    if isinstance(candidate.get("meta"), dict):
+        if "trust" in candidate["meta"]:
+            raw_meta_trust = candidate["meta"].pop("trust", None)
+        if "source" in candidate["meta"]:
+            normalized_meta_source = normalize_fhir_meta_source(candidate["meta"].get("source"))
+            if normalized_meta_source is not None:
+                candidate["meta"]["source"] = normalized_meta_source
+            else:
+                candidate["meta"].pop("source", None)
     synthesized_defaults: List[str] = []
 
     defaults_for_type = _MINIMAL_R4_DEFAULTS.get(resolved_type, {})
@@ -1526,6 +1574,12 @@ def validate_and_normalize_fhir_resource(
         # Preserve original fields alongside validated canonical fields
         merged = copy.deepcopy(resource)
         merged.update(normalized)
+        if isinstance(merged.get("meta"), dict) and "source" in merged["meta"]:
+            normalized_meta_source = normalize_fhir_meta_source(merged["meta"].get("source"))
+            if normalized_meta_source is not None:
+                merged["meta"]["source"] = normalized_meta_source
+            else:
+                merged["meta"].pop("source", None)
         if raw_meta_trust is not None:
             merged.setdefault("meta", {})
             if isinstance(merged["meta"], dict):
@@ -1588,6 +1642,7 @@ def validate_and_normalize_fhir_resource(
 
 
 __all__ = [
+    "CAREFOLD_SOURCE_URN_PREFIX",
     "CARE_PLAN_AND_ADMIN_RESOURCE_TYPES",
     "CLINICAL_CORE_RESOURCE_TYPES",
     "CLINICAL_FHIR_RESOURCE_TYPES",
@@ -1610,6 +1665,7 @@ __all__ = [
     "FhirDiagnostic",
     "FhirValidationResult",
     "classify_fhir_reference",
+    "decode_fhir_meta_source_label",
     "evaluate_fhirpath",
     "extract_codings",
     "extract_effective_iso",
@@ -1617,6 +1673,7 @@ __all__ = [
     "extract_primary_coding_and_display",
     "extract_references",
     "get_r4_model_class",
+    "normalize_fhir_meta_source",
     "resolve_resource_scope",
     "validate_and_normalize_fhir_resource",
 ]

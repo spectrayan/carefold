@@ -56,9 +56,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from carefold.fhir.registry import (
     DECLARATIVE_EFFECTIVE_DATE_EXPRESSIONS,
+    decode_fhir_meta_source_label,
     evaluate_fhirpath,
     extract_codings,
     extract_references,
+    normalize_fhir_meta_source,
     resolve_resource_scope,
 )
 from carefold.fhir.terminology import (
@@ -761,12 +763,12 @@ def merge_fhir_resource_payloads(
 
     existing_source_name = str(
         existing_prov.get("source_name")
-        or (merged.get("meta") or {}).get("source")
+        or decode_fhir_meta_source_label((merged.get("meta") or {}).get("source"))
         or "Primary Source"
     ).strip()
     incoming_source_name = str(
         incoming_prov.get("source_name")
-        or (incoming_copy.get("meta") or {}).get("source")
+        or decode_fhir_meta_source_label((incoming_copy.get("meta") or {}).get("source"))
         or "Secondary Source"
     ).strip()
     existing_source_display = str(
@@ -865,7 +867,9 @@ def merge_fhir_resource_payloads(
     merged["_carefold_provenance"] = existing_prov
     merged.setdefault("meta", {})
     if isinstance(merged["meta"], dict):
-        merged["meta"]["source"] = ", ".join(contributing_sources)[:255]
+        normalized_source = normalize_fhir_meta_source(", ".join(contributing_sources))
+        if normalized_source is not None:
+            merged["meta"]["source"] = normalized_source
         merged["meta"]["trust"] = "untrusted"
 
     return merged, merge_entry
